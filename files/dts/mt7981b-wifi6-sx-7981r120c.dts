@@ -10,7 +10,7 @@
 
 / {
 	model = "WIFI6-SX-7981R120C";
-	compatible = "sx,wifi6-sx-7981r120c", "mediatek,mt7981";
+	compatible = "oem,wifi6-sx-7981r120c", "mediatek,mt7981";
 
 	aliases {
 		serial0 = &uart0;
