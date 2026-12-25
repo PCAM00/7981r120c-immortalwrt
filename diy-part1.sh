@@ -70,20 +70,28 @@ p, compat = sys.argv[1], sys.argv[2]
 s = open(p, encoding='utf-8').read()
 if compat in s:
     print("  -> 02_network already patched"); sys.exit(0)
-anchor = '\trouterich,ax3000|\\\n\trouterich,ax3000-ubootmod)\n'
-if anchor not in s:
-    print("  !! 02_network anchor missing, skip"); sys.exit(0)
-add = ('\trouterich,ax3000|\\\n\trouterich,ax3000-ubootmod|\\\n\t%s)\n' % compat)
-s = s.replace(anchor, add, 1)
+
+# 1) LAN/WAN interface mapping: lan1..lan4 on MT7531 + eth1 (gmac1 / int_gbe_phy)
+iface_anchor = ('\tnradio,c8-668gl|\\\n'
+                '\tzyxel,ex5601-t0-stock|\\\n')
+iface_add = ('\t%s|\\\n' % compat) + iface_anchor
+if iface_anchor in s:
+    s = s.replace(iface_anchor, iface_add, 1)
+    print("  -> 02_network iface map patched")
+else:
+    print("  !! 02_network iface anchor missing")
+
+# 2) MAC assignment: factory offset 4 = label MAC
 mac_anchor = '\tnradio,c8-668gl)\n\t\tlan_mac=$(mmc_get_mac_ascii bdinfo "fac_mac ")\n'
 mac_add = ('\t%s)\n\t\tlan_mac=$(mtd_get_mac_binary factory 0x4)\n'
            '\t\twan_mac=$(macaddr_add "$lan_mac" 1)\n'
            '\t\tlabel_mac=$lan_mac\n\t\t;;\n') % compat
 if mac_anchor in s:
     s = s.replace(mac_anchor, mac_add + mac_anchor, 1)
-    print("  -> 02_network patched")
+    print("  -> 02_network mac patched")
 else:
     print("  !! 02_network mac anchor missing")
+
 open(p, 'w', encoding='utf-8').write(s)
 PY
 
@@ -91,17 +99,24 @@ LEDS="$OPENWRT/target/linux/mediatek/filogic/base-files/etc/board.d/01_leds"
 if grep -q "$COMPAT" "$LEDS"; then
     echo "  -> 01_leds already patched"
 else
-    cat >> "$LEDS" <<'LD'
-
-case "$(board_name)" in
-sx,wifi6-sx-7981r120c)
-	ucidef_set_led_netdev "wan" "WAN" "green:wan" "eth1" "link"
-	ucidef_set_led_netdev "wifi" "WIFI" "green:wifi" "phy0tpt" "link"
-	ucidef_set_led_netdev "5g" "5G" "green:5g" "phy1tpt" "link"
-	;;
-esac
-LD
-    echo "  -> 01_leds patched"
+    python3 - "$LEDS" "$COMPAT" <<'LEDPY'
+import sys
+p, compat = sys.argv[1], sys.argv[2]
+s = open(p, encoding='utf-8').read()
+if compat in s:
+    print("  -> 01_leds already present"); sys.exit(0)
+block = ("\n" + compat + ")\n"
+         "\tucidef_set_led_netdev \"wan\" \"WAN\" \"green:wan\" \"eth1\" \"link\"\n"
+         "\tucidef_set_led_netdev \"wifi\" \"WIFI\" \"green:wifi\" \"phy0tpt\" \"link\"\n"
+         "\tucidef_set_led_netdev \"5g\" \"5G\" \"green:5g\" \"phy1tpt\" \"link\"\n"
+         "\t;;\n")
+idx = s.find("\nesac")
+if idx == -1:
+    print("  !! 01_leds esac not found, skip"); sys.exit(0)
+s = s[:idx] + block + s[idx:]
+open(p, 'w', encoding='utf-8').write(s)
+print("  -> 01_leds patched before esac")
+LEDPY
 fi
 
 echo "=== [diy-part1] done ==="
