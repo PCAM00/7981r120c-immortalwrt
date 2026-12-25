@@ -107,8 +107,8 @@ if compat in s:
     print("  -> 01_leds already present"); sys.exit(0)
 block = ("\n" + compat + ")\n"
          "\tucidef_set_led_netdev \"wan\" \"WAN\" \"green:wan\" \"eth1\" \"link\"\n"
-         "\tucidef_set_led_netdev \"wifi\" \"WIFI\" \"green:wifi\" \"phy0tpt\" \"link\"\n"
-         "\tucidef_set_led_netdev \"5g\" \"5G\" \"green:5g\" \"phy1tpt\" \"link\"\n"
+         "\tucidef_set_led_netdev \"wifi\" \"WIFI\" \"green:wifi\" \"phy0-ap0\" \"link\"\n"
+         "\tucidef_set_led_netdev \"5g\" \"5G\" \"green:5g\" \"phy1-ap0\" \"link\"\n"
          "\t;;\n")
 idx = s.find("\nesac")
 if idx == -1:
