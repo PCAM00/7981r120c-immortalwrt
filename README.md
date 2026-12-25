@@ -78,3 +78,27 @@ MH5000-82M 是华为 Balong 平台的 USB 模组（VID `0x12d1`），
 - 分区布局与 U-Boot 的 mtdparts 一致：bl2、u-boot-env、factory、fip、ubi。
 - `mediatek,bmt-max-reserved-blocks = <256>` 需与 bootloader 的 NMBM 保留块数一致。
 - 编译报错时看 Actions 的 build-log artifact。
+
+## 实机校准记录（从运行中的路由器提取的 DT B 对照）
+
+- board_name / compatible 首项为 `oem,wifi6-sx-7981r120c`（不是别的 vendor），
+  02_network / 01_leds 的补丁必须用这个字符串。
+- 实时 DTB（/proc/device-tree）与仓库里的 DTS 一致：LED、gpio-export、gpio-keys、
+  MT7531 switch、gmac0/gmac1 的 nvmem MAC、wifi eeprom、u3port0 nvmem、分区表。
+- WAN 口 = `eth1`（MT7981 内置 GBE PHY，int_gbe_phy，phy-is-integrated）。
+  这个内置 PHY 在**没插网线时也会报 link up**（carrier=1，但 rx_packets=0），
+  所以 WAN LED（green:wan）不能用 `link` 触发，改用 `tx rx`：
+  没流量灯灭，有流量才亮/闪。
+- 实机 USB 上插的模块是 TDTECH（展锐，VID:PID 1782:4057），CDC-ECM 模式，
+  注册网卡 `usb0`；模块与 WAN 口（eth1）互相独立，WAN LED 只跟网口。
+
+## 5G / 蜂窝模组支持（尽量覆盖常见模组）
+
+CDC-ECM / NCM / MBIM / RNDIS / QMI / 串口 / 模式切换全部编入：
+`kmod-usb-net-cdc-ether`、`cdc-ncm`、`cdc-mbim`、`cdc-eem`、`cdc-subset`、
+`rndis`、`qmi-wwan`（+ fibocom / quectel 变体）、`sierrawireless`、`hso`、
+`huawei-cdc-ncm`、`dm9601-ether`、`kaweth`、`mcs7830`、`pl`、`sr9700`、
+`kmod-usb-serial-option`、`kmod-usb-serial-sierrawireless`、`kmod-usb-wdm`、
+`usb-modeswitch`、`uqmi`/`umbim`/`libqmi`/`libmbim`、`comgt`（+ncm/directip）、
+`modemmanager`、`picocom`，以及 LuCI 的 `luci-proto-qmi`/`mbim`/`3g`、
+`luci-app-modem`/`modemband`/`usbmodem`/`3ginfo-lite`。
