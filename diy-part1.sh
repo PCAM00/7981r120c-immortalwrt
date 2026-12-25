@@ -5,7 +5,7 @@ OPENWRT="${OPENWRT:-$GITHUB_WORKSPACE/openwrt}"
 SRC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DTS_SRC="$SRC_DIR/files/dts/mt7981b-wifi6-sx-7981r120c.dts"
 DEVICE_ID="wifi6-sx-7981r120c"
-COMPAT="sx,wifi6-sx-7981r120c"
+COMPAT="oem,wifi6-sx-7981r120c"
 
 echo "=== [diy-part1] WIFI6-SX-7981R120C device integration ==="
 
@@ -47,9 +47,13 @@ define Device/wifi6-sx-7981r120c
   DEVICE_DTS := mt7981b-wifi6-sx-7981r120c
   DEVICE_DTS_DIR := ../dts
   DEVICE_PACKAGES := \
-	kmod-usb-serial-option kmod-usb-net-cdc-ether kmod-usb-net-qmi-wwan \
+	kmod-usb-serial-option kmod-usb-net-cdc-ether kmod-usb-net-cdc-eem \
+	kmod-usb-net-cdc-subset kmod-usb-net-qmi-wwan kmod-usb-net-qmi-wwan-fibocom \
+	kmod-usb-net-qmi-wwan-quectel kmod-usb-net-sierrawireless kmod-usb-net-hso \
 	kmod-usb-net-cdc-mbim kmod-usb-net-cdc-ncm kmod-usb-net-rndis \
-	kmod-usb-net-huawei-cdc-ncm kmod-usb-wdm libqmi libmbim uqmi umbim \
+	kmod-usb-net-huawei-cdc-ncm kmod-usb-net-dm9601-ether kmod-usb-net-kaweth \
+	kmod-usb-net-mcs7830 kmod-usb-net-pl kmod-usb-net-sr9700 \
+	kmod-usb-serial-sierrawireless kmod-usb-wdm libqmi libmbim uqmi umbim \
 	qmi-utils mbim-utils comgt comgt-ncm comgt-directip usb-modeswitch \
 	picocom luci-proto-qmi luci-proto-mbim luci-proto-3g \
 	luci-app-modem luci-app-modemband luci-app-usbmodem luci-app-3ginfo-lite \
@@ -105,8 +109,10 @@ p, compat = sys.argv[1], sys.argv[2]
 s = open(p, encoding='utf-8').read()
 if compat in s:
     print("  -> 01_leds already present"); sys.exit(0)
+# NOTE: WAN LED uses "tx rx" (not "link") because mt7981 int_gbe_phy reports
+#       link-up even with no cable (fake carrier=1), which would keep green:wan lit.
 block = ("\n" + compat + ")\n"
-         "\tucidef_set_led_netdev \"wan\" \"WAN\" \"green:wan\" \"eth1\" \"link\"\n"
+         "\tucidef_set_led_netdev \"wan\" \"WAN\" \"green:wan\" \"eth1\" \"tx rx\"\n"
          "\tucidef_set_led_netdev \"wifi\" \"WIFI\" \"green:wifi\" \"phy0-ap0\" \"link\"\n"
          "\tucidef_set_led_netdev \"5g\" \"5G\" \"green:5g\" \"phy1-ap0\" \"link\"\n"
          "\t;;\n")
