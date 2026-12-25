@@ -30,6 +30,30 @@ if [ -f "$BANDIX_MK" ] && grep -q 'zoneinfo-all' "$BANDIX_MK"; then
   echo "  -> bandix Makefile: zoneinfo-all -> zoneinfo-asia"
 fi
 
+# ---------------------------------------------------------------------------
+# 1a) Kernel patch: add UNISOC/TDTECH 1782:4057 to usb-serial option driver
+#     Without this the 1782:4057 modem ff/00/00 interfaces have NO driver
+#     (no /dev/ttyUSB*, no way to send AT commands / dial).
+# ---------------------------------------------------------------------------
+PATCH_DIR="$OPENWRT/target/linux/generic/pending-6.6"
+PATCH_FILE="$PATCH_DIR/895-usb-serial-option-add-unisoc-tdtech-4057.patch"
+if [ -f "$PATCH_FILE" ]; then
+    echo "  -> option 4057 patch already present"
+else
+    mkdir -p "$PATCH_DIR"
+    cat > "$PATCH_FILE" <<'KERNELPATCH'
+--- a/drivers/usb/serial/option.c
++++ b/drivers/usb/serial/option.c
+@@ -2271,4 +2271,5 @@
+ 	{ USB_DEVICE_AND_INTERFACE_INFO(UNISOC_VENDOR_ID, TOZED_PRODUCT_LT70C, 0xff, 0, 0) },
++	{ USB_DEVICE_AND_INTERFACE_INFO(UNISOC_VENDOR_ID, 0x4057, 0xff, 0, 0) },
+ 	{ } /* Terminating entry */
+ };
+ MODULE_DEVICE_TABLE(usb, option_ids);
+KERNELPATCH
+    echo "  -> installed $PATCH_FILE"
+fi
+
 DTS_DIR="$OPENWRT/target/linux/mediatek/dts"
 DTS_DST="$DTS_DIR/mt7981b-wifi6-sx-7981r120c.dts"
 install -D -m 0644 "$DTS_SRC" "$DTS_DST"
