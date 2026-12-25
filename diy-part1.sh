@@ -48,15 +48,14 @@ define Device/wifi6-sx-7981r120c
   DEVICE_DTS_DIR := ../dts
   DEVICE_PACKAGES := \
 	kmod-usb-serial-option kmod-usb-net-cdc-ether kmod-usb-net-cdc-eem \
-	kmod-usb-net-cdc-subset kmod-usb-net-qmi-wwan kmod-usb-net-qmi-wwan-fibocom \
-	kmod-usb-net-qmi-wwan-quectel kmod-usb-net-sierrawireless kmod-usb-net-hso \
+	kmod-usb-net-cdc-subset kmod-usb-net-qmi-wwan \
+	kmod-usb-net-sierrawireless kmod-usb-net-hso \
 	kmod-usb-net-cdc-mbim kmod-usb-net-cdc-ncm kmod-usb-net-rndis \
 	kmod-usb-net-huawei-cdc-ncm kmod-usb-net-dm9601-ether kmod-usb-net-kaweth \
 	kmod-usb-net-mcs7830 kmod-usb-net-pl kmod-usb-net-sr9700 \
 	kmod-usb-serial-sierrawireless kmod-usb-wdm libqmi libmbim uqmi umbim \
 	qmi-utils mbim-utils comgt comgt-ncm comgt-directip usb-modeswitch \
 	picocom luci-proto-qmi luci-proto-mbim luci-proto-3g \
-	luci-app-modem luci-app-modemband luci-app-usbmodem luci-app-3ginfo-lite \
 	kmod-usb3 automount kmod-mtd-rw \
 	kmod-mt_wifi mt7981-wo-firmware
   IMAGE_SIZE := 49152k
