@@ -1,0 +1,21 @@
+#!/bin/sh
+# QModem takes over the USB modem netdev (usb0) through its own interface.
+# The pre-QModem firmware kept a static 'network.usb' (DHCP on usb0) plus a
+# matching 'usb' entry in the WAN firewall zone; both conflict with the
+# interface QModem creates, so drop them once on first boot after flashing.
+
+[ -x /etc/init.d/qmodem_network ] || exit 0
+
+if [ "$(uci -q get network.usb.proto)" = "dhcp" ] && \
+   [ "$(uci -q get network.usb.device)" = "usb0" ]; then
+    uci -q delete network.usb
+    uci -q commit network
+fi
+
+for section in $(uci -q show firewall | sed -n "s/^firewall\.\([^.]*\)=zone$/\1/p"); do
+    [ "$(uci -q get "firewall.${section}.name")" = "wan" ] || continue
+    uci -q del_list "firewall.${section}.network=usb"
+    uci -q commit firewall
+done
+
+exit 0
