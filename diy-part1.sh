@@ -152,4 +152,28 @@ print("  -> 01_leds patched before esac")
 LEDPY
 fi
 
+# --- QModem feed (main branch, pinned) ---
+# QModem main uses the qmodem package for its Kconfig options and ships a
+# JavaScript UI (luci-app-qmodem-next). Pin to a known-good commit for
+# reproducible builds; bump QMODEM_COMMIT to update.
+QMODEM_COMMIT="cf4185da37e4b4c55d91508b359baaccb0ed8a86"
+if ! grep -q '^src-git qmodem ' "$OPENWRT/feeds.conf"; then
+    echo "src-git qmodem https://github.com/FUjr/QModem.git^$QMODEM_COMMIT" >> "$OPENWRT/feeds.conf"
+fi
+( cd "$OPENWRT" && ./scripts/feeds update qmodem && ./scripts/feeds install -a -p qmodem )
+# The QModem feed ships its own ndisc6/rdisc6 package, which collides with
+# package/mtk/applications/ndisc in this tree (and its download URL is dead).
+# IPv6 neighbour discovery is optional and disabled in our config, so drop the
+# duplicate package from the feed before metadata is scanned.
+rm -rf "$OPENWRT/feeds/qmodem/application/ndisc6"
+rm -f "$OPENWRT/package/feeds/qmodem/ndisc6"
+# QModem also ships vendor kernel drivers and qfirehose with the same package
+# names as this MTK tree (qmi_wwan_q/f, pcie_mhi, qfirehose). We use the
+# in-tree/generic drivers, so drop those feed symlinks to avoid duplicate
+# package metadata.
+for src in quectel_QMI_WWAN fibocom_QMI_WWAN quectel_MHI qfirehose; do
+    rm -f "$OPENWRT/package/feeds/qmodem/$src"
+done
+echo "  -> qmodem feed installed (commit $QMODEM_COMMIT)"
+
 echo "=== [diy-part1] done ==="

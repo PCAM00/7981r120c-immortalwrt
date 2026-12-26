@@ -4,7 +4,8 @@
 
 针对 **WIFI6-SX-7981R120C**（MT7981B + MT7531 + 512 MiB DDR + SPI-NAND）的 ImmortalWrt 固件，
 走 GitHub Actions 云端编译，使用 **MTK 闭源 WiFi 驱动**（`kmod-mt_wifi`），
-并集成 **MH5000-82M 5G 模组**（华为 Balong，USB）所需的全部驱动与拨号软件。
+并集成 **TDTECH MH5000-82M 5G 模组**（展锐 Unisoc，USB）所需的全部驱动与拨号软件，
+使用 **QModem** 统一管理模组（AT、拨号、短信、状态）。
 
 ## 硬件
 
@@ -15,7 +16,7 @@
 | 内存 | 512 MiB |
 | Flash | SPI-NAND (UBI 分区 @0x480000, 0xe600000) |
 | 无线 | MT7981 内置 WiFi 6 (DBDC, 闭源 mt_wifi) |
-| 5G 模组 | Huawei MH5000-82M (USB) |
+| 5G 模组 | TDTECH MH5000-82M (USB, VID 1782 / PID 4058 NCM) |
 | 串口 | ttyS0 115200n1 |
 
 ## 编译底座
@@ -32,7 +33,7 @@
 ├── .github/workflows/build.yml   # 云端编译 workflow
 ├── config/7981r120c.config       # .config（设备 profile + 插件清单）
 ├── files/dts/mt7981b-wifi6-sx-7981r120c.dts   # 设备 DTS
-├── diy-part1.sh                  # 打补丁：DTS/filogic.mk/02_network/01_leds
+├── diy-part1.sh                  # 打补丁：DTS/filogic.mk/02_network/01_leds + QModem feed
 └── diy-part2.sh                  # 编译期修正（Rust、日期、profile 断言）
 ```
 
@@ -43,33 +44,38 @@
 跑完后到该次运行页面底部的 **Artifacts** 下载 `immortalwrt-7981r120c-N` 压缩包，
 里面是 `sysupgrade.bin` 等固件文件。
 
-## 5G 模组 MH5000-82M 集成说明
+## 5G 模组 TDTECH MH5000-82M 集成说明
 
-MH5000-82M 是华为 Balong 平台的 USB 模组（VID `0x12d1`），
-内核 `option` 驱动对华为厂商 ID 有通配匹配（`USB_VENDOR_AND_INTERFACE_INFO(0x12D1, 0xff, ...)`），
-串口会自动绑定为 `/dev/ttyUSB*`。本固件已启用以下软件驱动（写入 DEVICE_PACKAGES + .config）：
+实机模组是 **TDTECH MH5000-82M**（展锐 Unisoc 平台，VID `0x1782`，PID `0x4058` 为 CDC-NCM，
+`0x4057` 为 CDC-ECM，`0x4056` 为 RNDIS），当前以 NCM 模式工作：网卡 `usb0`，AT 口 `/dev/ttyUSB0`。
+本固件通过 [QModem](https://github.com/FUjr/QModem)（main 分支，`cf4185d` 固定）统一管理模组：
 
-- 串口/模式切换：`kmod-usb-serial-option`、`usb-modeswitch`（usbmode）、`kmod-usb-wdm`
-- 网卡/拨号：`kmod-usb-net-huawei-cdc-ncm`、`kmod-usb-net-cdc-ether`、
-  `kmod-usb-net-cdc-ncm`、`kmod-usb-net-cdc-mbim`、`kmod-usb-net-rndis`、`kmod-usb-net-qmi-wwan`
-- 协议工具：`libqmi`、`libmbim`、`uqmi`、`umbim`、`qmi-utils`、`mbim-utils`、
-  `comgt`、`comgt-ncm`、`comgt-directip`、`picocom`、`modemmanager`
-- LuCI 界面：`luci-proto-qmi`、`luci-proto-mbim`、`luci-proto-3g`、
-  `luci-app-modem`、`luci-app-modemband`、`luci-app-usbmodem`、`luci-app-3ginfo-lite`
+- `qmodem` 核心脚本 + `modem_scan`（自动扫描 USB 模组并写入 UCI）+ `ubus-at-daemon`
+- `tom_modem`、`sms-tool_q`、`qmodem-smsd`、`sms-forwarder-next`（短信收发/转发）
+- `luci-app-qmodem-next`（新版 JavaScript UI，含中文翻译）
+- `qmodem-settings`、`qmodem-seal`、`quectel-CM-5G-M`
+- 驱动：`kmod-usb2`、`kmod-usb-acm`、`kmod-usb-serial-qualcomm` 等补齐 QModem 依赖，
+  QMI 使用通用 `kmod-usb-net-qmi-wwan`（`PACKAGE_qmodem_INCLUDE_generic-qmi-wwan`），
+  IPv6 ndisc 工具关闭（`PACKAGE_qmodem_INCLUDE_no_ndisc_rdisc6`）。
 
-拨号方式（任选其一）：
+**已移除 ModemManager**：它与 QModem 会争抢 AT 口，刷机后不应再出现 `ModemManager` 进程。
+QModem 的 AT 访问统一走 `ubus-at-daemon` / `tom_modem`。
 
-1. **QMI**（推荐，MH5000 通常暴露 QMI 接口）：LuCI 网络 → 接口 → 添加 `QMI Cellular`，
-   设备选 `/dev/cdc-wdm0`，协议 `qmi`，填 APN。
-2. **MBIM**：协议选 `mbim`，设备 `/dev/cdc-wdm0`。
-3. **NCM/RNDIS 网卡**：模块识别为 USB 网卡时，直接对 `usb0`/`eth1` 配 DHCP 或静态地址。
-4. **AT 串口**：`picocom -b 115200 /dev/ttyUSB1`（具体编号以 `dmesg` 为准）。
+刷机后首次启动会自动扫描到 `2-1`（即 `usb0` 对应的 USB 槽位），在 LuCI 的 QModem 页面确认
+模组识别为 `mh5000-82m`、驱动为 `ncm`。如未自动拨号，在 QModem 页面启用拨号并检查 APN。
+
+AT 调试（请先停 QModem 拨号，避免抢口）：
+
+```sh
+/etc/init.d/qmodem_network stop
+picocom -b 115200 /dev/ttyUSB0
+```
 
 ## 刷入
 
 - 用 `sysupgrade.bin`（sysupgrade-tar 格式），在 ImmortalWrt/LuCI 里直接刷，或命令行：
   ```sh
-  sysupgrade -n ImmortalWrt-...-wifi6-sx-7981r120c-squashfs-sysupgrade.bin
+  sysupgrade ImmortalWrt-...-wifi6-sx-7981r120c-squashfs-sysupgrade.bin
   ```
 
 ## 注意
@@ -89,16 +95,14 @@ MH5000-82M 是华为 Balong 平台的 USB 模组（VID `0x12d1`），
   这个内置 PHY 在**没插网线时也会报 link up**（carrier=1，但 rx_packets=0），
   所以 WAN LED（green:wan）不能用 `link` 触发，改用 `tx rx`：
   没流量灯灭，有流量才亮/闪。
-- 实机 USB 上插的模块是 TDTECH（展锐，VID:PID 1782:4057），CDC-ECM 模式，
+- 实机 USB 上插的模块是 TDTECH（展锐，VID:PID 1782:4058），CDC-NCM 模式，
   注册网卡 `usb0`；模块与 WAN 口（eth1）互相独立，WAN LED 只跟网口。
 
-## 5G / 蜂窝模组支持（尽量覆盖常见模组）
+## 5G / 蜂窝模组支持
 
-CDC-ECM / NCM / MBIM / RNDIS / QMI / 串口 / 模式切换全部编入：
-`kmod-usb-net-cdc-ether`、`cdc-ncm`、`cdc-mbim`、`cdc-eem`、`cdc-subset`、
-`rndis`、`qmi-wwan`（+ fibocom / quectel 变体）、`sierrawireless`、`hso`、
-`huawei-cdc-ncm`、`dm9601-ether`、`kaweth`、`mcs7830`、`pl`、`sr9700`、
-`kmod-usb-serial-option`、`kmod-usb-serial-sierrawireless`、`kmod-usb-wdm`、
-`usb-modeswitch`、`uqmi`/`umbim`/`libqmi`/`libmbim`、`comgt`（+ncm/directip）、
-`modemmanager`、`picocom`，以及 LuCI 的 `luci-proto-qmi`/`mbim`/`3g`、
-`luci-app-modem`/`modemband`/`usbmodem`/`3ginfo-lite`。
+QModem 依赖的 USB / 串口 / 网卡驱动全部编入：`kmod-usb2`、`kmod-usb3`、`kmod-usb-acm`、
+`kmod-usb-wdm`、`kmod-usb-serial-option`、`kmod-usb-serial-qualcomm`、`kmod-usb-net-cdc-ether`、
+`kmod-usb-net-cdc-ncm`、`kmod-usb-net-huawei-cdc-ncm`、`kmod-usb-net-cdc-mbim`、
+`kmod-usb-net-rndis`、`kmod-usb-net-qmi-wwan`、`usb-modeswitch` 等；
+QModem 的厂商专用驱动（`qmi_wwan_q/f`、`pcie_mhi`、`qfirehose`）与本树重名，已从 feed 中剔除，
+统一使用树内/通用驱动。
