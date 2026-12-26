@@ -61,6 +61,17 @@
 **已移除 ModemManager**：它与 QModem 会争抢 AT 口，刷机后不应再出现 `ModemManager` 进程。
 QModem 的 AT 访问统一走 `ubus-at-daemon` / `tom_modem`。
 
+**刷机后首次启动会自动清理旧接口**：仓库里的 `files/etc/uci-defaults/99-qmodem-cleanup-usb`
+（由 `diy-part1.sh` 复制到 OpenWrt 源码树）会删除旧固件留下的 `network.usb`（`usb0` 上的
+DHCP 接口）以及 WAN 防火墙 zone 中的 `usb` 成员，避免与 QModem 为 `usb0` 创建的接口冲突。
+如果保留配置刷机且旧 overlay 中还有 `modemmanager` 软件包，请在刷机后确认并移除：
+
+```sh
+opkg list-installed | grep -i modemmanager
+/etc/init.d/modemmanager stop 2>/dev/null
+opkg remove modemmanager 2>/dev/null
+```
+
 刷机后首次启动会自动扫描到 `2-1`（即 `usb0` 对应的 USB 槽位），在 LuCI 的 QModem 页面确认
 模组识别为 `mh5000-82m`、驱动为 `ncm`。如未自动拨号，在 QModem 页面启用拨号并检查 APN。
 
