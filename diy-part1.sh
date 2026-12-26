@@ -9,6 +9,15 @@ COMPAT="oem,wifi6-sx-7981r120c"
 
 echo "=== [diy-part1] WIFI6-SX-7981R120C device integration ==="
 
+# Extra rootfs files shipped by this build repo. OpenWrt's image builder copies
+# $(TOPDIR)/files into the rootfs; files/dts is only the DTS source, so mirror
+# just files/etc (the QModem cleanup script) into the source tree.
+if [ -d "$SRC_DIR/files/etc" ]; then
+    mkdir -p "$OPENWRT/files/etc"
+    cp -a "$SRC_DIR/files/etc/." "$OPENWRT/files/etc/"
+    echo "  -> copied repo files/etc into $OPENWRT/files/etc"
+fi
+
 for repo in luci-theme-aurora luci-app-aurora-config luci-app-bandix openwrt-bandix; do
   if [ -d "$OPENWRT/package/$repo" ]; then
     echo "  -> $repo already exists, skipping clone"
