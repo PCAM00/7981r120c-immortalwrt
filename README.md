@@ -64,12 +64,14 @@ QModem 的 AT 访问统一走 `ubus-at-daemon` / `tom_modem`。
 **刷机后首次启动会自动清理旧接口**：仓库里的 `files/etc/uci-defaults/99-qmodem-cleanup-usb`
 （由 `diy-part1.sh` 复制到 OpenWrt 源码树）会删除旧固件留下的 `network.usb`（`usb0` 上的
 DHCP 接口）以及 WAN 防火墙 zone 中的 `usb` 成员，避免与 QModem 为 `usb0` 创建的接口冲突。
-如果保留配置刷机且旧 overlay 中还有 `modemmanager` 软件包，请在刷机后确认并移除：
+
+本机是 UBI NAND（`kernel` / `rootfs` / `rootfs_data`），`sysupgrade` 会删除并重建整个
+`rootfs_data` 卷，所以旧 overlay 里通过 opkg 安装的 `modemmanager`、`comgt`、`uqmi`、`umbim`
+等包会**随 overlay 一起消失**，只会恢复 `sysupgrade -b` 列出的 `/etc` 配置文件。刷机后可以这样确认：
 
 ```sh
-opkg list-installed | grep -i modemmanager
-/etc/init.d/modemmanager stop 2>/dev/null
-opkg remove modemmanager 2>/dev/null
+opkg list-installed | grep -i modemmanager   # 应为空
+ps | grep -i modemmanager                    # 应为空
 ```
 
 刷机后首次启动会自动扫描到 `2-1`（即 `usb0` 对应的 USB 槽位），在 LuCI 的 QModem 页面确认
